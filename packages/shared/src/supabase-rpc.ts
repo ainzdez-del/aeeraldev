@@ -38,17 +38,23 @@ export class SupabaseRpcClient {
       throw new Error("Invalid Supabase RPC function name.");
     }
 
+    const headers: Record<string, string> = {
+      apikey: this.secretKey,
+      "content-type": "application/json",
+      "accept-profile": "public",
+      "content-profile": "public"
+    };
+    // Opaque sb_secret_* keys are API keys, not JWTs. Legacy service_role
+    // keys are JWTs and still need the Authorization header.
+    if (!this.secretKey.startsWith("sb_secret_")) {
+      headers.authorization = "Bearer " + this.secretKey;
+    }
+
     const response = await fetch(
       this.baseUrl + "/rest/v1/rpc/" + encodeURIComponent(functionName),
       {
         method: "POST",
-        headers: {
-          apikey: this.secretKey,
-          authorization: "Bearer " + this.secretKey,
-          "content-type": "application/json",
-          "accept-profile": "public",
-          "content-profile": "public"
-        },
+        headers,
         body: JSON.stringify(args),
         signal: AbortSignal.timeout(15_000)
       }
