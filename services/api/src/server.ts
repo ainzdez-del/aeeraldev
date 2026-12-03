@@ -1,6 +1,6 @@
 import "dotenv/config";
 import { timingSafeEqual } from "node:crypto";
-import Fastify from "fastify";
+import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
 import { CreateTaskSchema } from "../../../packages/shared/src/index.js";
 import { taskFromDatabaseRow } from "../../../packages/shared/src/task-record.js";
 import {
@@ -27,15 +27,14 @@ function isAuthorized(header: string | undefined): boolean {
   return supplied.length === expected.length && timingSafeEqual(supplied, expected);
 }
 
-async function requireApiToken(request: { headers: Record<string, string | string[] | undefined> }, reply: {
-  code: (status: number) => { send: (body: unknown) => unknown };
-}) {
+async function requireApiToken(request: FastifyRequest, reply: FastifyReply): Promise<void> {
   if (!apiToken) {
-    return reply.code(503).send({ error: "API_AUTH_NOT_CONFIGURED" });
+    reply.code(503).send({ error: "API_AUTH_NOT_CONFIGURED" });
+    return;
   }
   const authorization = request.headers.authorization;
   if (typeof authorization !== "string" || !isAuthorized(authorization)) {
-    return reply.code(401).send({ error: "UNAUTHORIZED" });
+    reply.code(401).send({ error: "UNAUTHORIZED" });
   }
 }
 
