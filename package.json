@@ -1,13 +1,16 @@
 {
   "name": "aeeral-dev",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Autonomous AI software engineering agent",
   "scripts": {
     "dev:api": "tsx watch services/api/src/server.ts",
     "start:api": "node dist/services/api/src/server.js",
+    "dev:worker": "tsx watch services/worker/src/index.ts",
+    "start:worker": "node dist/services/worker/src/index.js",
     "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/agent-core.test.ts tests/task-schema.test.ts",
     "build": "tsc"
   },
   "dependencies": {
