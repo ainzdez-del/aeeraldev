@@ -1,6 +1,8 @@
 -- AEERAL DEV durable task engine.
 -- Isolated in the private schema; existing Shop/Market tables are untouched.
 
+create schema if not exists private;
+
 create table if not exists private.aeeral_dev_tasks (
   id uuid primary key default gen_random_uuid(),
   project_id text not null check (char_length(btrim(project_id)) between 1 and 128),
@@ -229,7 +231,6 @@ begin
          last_error = null,
          worker_id = null,
          lease_expires_at = null,
-         completed_at = now(),
          updated_at = now()
    where id = p_task_id
      and status = 'planning'
