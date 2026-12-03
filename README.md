@@ -2,30 +2,39 @@
 
 Autonomous AI software engineering agent.
 
-AEERAL DEV accepts development tasks through Telegram and a web dashboard, plans work, edits project files in an isolated workspace, runs checks, and reports verified results.
+AEERAL DEV accepts development tasks through trusted interfaces, creates structured plans, and is being built toward controlled, verifiable software execution.
 
-## Status
+## Current status
 
-Foundation stage. The repository is being built incrementally; no autonomous execution or deployment capability is considered production-ready until sandboxing, permissions, and tests are implemented.
+The durable planning foundation is being implemented:
 
-## Planned architecture
+- API task intake backed by Supabase PostgreSQL.
+- Private task and task-event tables with row-level security enabled.
+- Transactional task claiming through row locks and `SKIP LOCKED`.
+- Worker leases, bounded retries, and idempotent task intake.
+- AEERAL CORE creates a validated plan; tasks then wait for owner approval.
 
-- `apps/web` — React web dashboard
-- `apps/telegram` — Telegram bot interface
-- `services/api` — HTTP API and task orchestration
-- `services/worker` — isolated task execution
-- `packages/agent-core` — planner and agent state machine
-- `packages/shared` — shared contracts and validation
-- `supabase` — database migrations
-- `infrastructure` — local development and deployment configuration
+This is not yet an autonomous coding agent. The worker does not edit repositories, run shell commands, or deploy code. Those features require the isolated execution runtime in the next milestone.
 
-## Safety principles
+## Architecture
 
-- Execute generated code only in an isolated workspace/container.
-- Never expose secrets to model prompts or task logs.
-- Require explicit approval for production deployments, destructive operations, and paid actions.
-- Keep an auditable event log for every agent action.
+- `services/api` — authenticated HTTP task intake and task lookup.
+- `services/worker` — durable queue consumer and planning worker.
+- `packages/agent-core` — model-independent planning facade.
+- `packages/shared` — validation, task contracts, and server-side RPC client.
+- `supabase/migrations` — isolated AEERAL DEV database objects.
+- `apps/web` and `apps/telegram` — planned user interfaces.
+
+## Required server configuration
+
+See `.env.example`. The API and worker require a Supabase server secret and must never receive a browser publishable/anon key as a substitute. The API also requires `AEERAL_API_TOKEN`; it is a single internal machine token, not per-user identity or project authorization.
 
 ## Development
 
-See `docs/ROADMAP.md` and `docs/SECURITY.md` for implementation sequence and security boundaries.
+- `npm run dev:api`
+- `npm run dev:worker`
+- `npm run typecheck`
+- `npm test`
+- `npm run build`
+
+See `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`, and `docs/SECURITY.md` before deploying.
