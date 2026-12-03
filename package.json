@@ -10,7 +10,7 @@
     "dev:worker": "tsx watch services/worker/src/index.ts",
     "start:worker": "node dist/services/worker/src/index.js",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/agent-core.test.ts tests/task-schema.test.ts",
+    "test": "tsx --test tests/agent-core.test.ts tests/task-schema.test.ts tests/supabase-rpc.test.ts",
     "build": "tsc"
   },
   "dependencies": {
