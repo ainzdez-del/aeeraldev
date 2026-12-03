@@ -1,24 +1,36 @@
 # Architecture
 
-## Request flow
+## Durable task flow
 
-1. A client (web or Telegram) submits a validated task to the API.
-2. The API authenticates the actor and checks project permissions (authentication is a required next step before public deployment).
-3. The API stores a durable task and emits a queue event.
-4. A worker claims the task using a lease and asks the model provider for a structured plan.
-5. The worker validates each proposed action and executes permitted work in an isolated runtime.
-6. Verification runs (tests, lint, build) and results are attached to the task.
-7. The client receives status updates and a sanitized summary.
+1. A trusted backend client submits a validated task to the API with a machine-to-machine bearer token.
+2. The API validates the request and calls one database function.
+3. PostgreSQL atomically inserts the task and its first audit event. The task row itself is the durable queue record.
+4. A worker claims one available task with `FOR UPDATE SKIP LOCKED`, increments its attempt count, and receives a time-limited lease.
+5. The worker asks the model provider for a structured plan. The shared Zod schema validates the provider response.
+6. On success, the worker stores the plan and moves the task to `awaiting_approval`. On failure, it schedules a bounded retry or marks the task failed.
+7. Every state transition is recorded in `private.aeeral_dev_task_events`.
+
+## Database boundaries
+
+- `private.aeeral_dev_tasks` stores task state and queue scheduling fields.
+- `private.aeeral_dev_task_events` stores the task audit trail.
+- Both tables have RLS enabled and no client-facing policies.
+- Only server-side service credentials can execute the narrowly scoped public RPC functions.
+- The API and worker use the Supabase Data API; no database password or direct Postgres socket is required.
+- Existing Shop and Market tables are not modified by the AEERAL DEV migration.
 
 ## Service responsibilities
 
-- API: authentication, validation, authorization, task lifecycle, event access.
-- Agent core: model-independent planning/execution state machine.
-- Worker: queue consumption and sandbox lifecycle.
-- Web: project/task management and approval UX.
-- Telegram: conversational task intake and notifications.
-- Shared: schemas and contracts used across services.
+- API: machine authentication, request validation, idempotent task intake, task lookup.
+- Agent Core: model-independent planning facade.
+- Worker: lease-based task claiming, plan generation, retries, and persistence.
+- Shared: task schemas, database row mapping, and server-only RPC transport.
+- Web and Telegram: planned interfaces; they must call a trusted backend, never use the Supabase secret.
 
 ## Current implementation boundary
 
-The current API provides health checks and in-memory task intake only. It is a scaffold, not a functioning autonomous coding agent. The next implementation milestone is durable persistence and queue processing, followed by a sandboxed worker.
+The worker performs planning only. It does not execute generated code, modify Git repositories, run commands, or deploy software. The API machine token is a single shared credential, not a user identity system. Per-user authentication and project-level authorization are required before a public dashboard or Telegram bot is connected.
+
+## Operational deployment
+
+Deploy the API and worker as separate services from the same repository. Both need `SUPABASE_URL` and a Supabase server secret; both should use the same `LLM_API_KEY` and `LLM_MODEL`. The API additionally requires `AEERAL_API_TOKEN`. Configure the migration before starting either service. Do not copy any server secret into frontend environment variables.
